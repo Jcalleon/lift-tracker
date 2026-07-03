@@ -1,0 +1,1043 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0a0f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Lift Tracker">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Weekly Lift Tracker — Rebuilt</title>
+<style>
+  :root{
+    --bg:#0a0a0f;
+    --card:#13131a;
+    --card-border:#22222c;
+    --text:#e8e8ec;
+    --text-dim:#8a8a96;
+    --text-faint:#5c5c68;
+    --push:#ff6b6b;
+    --pull:#4d9fff;
+    --legs:#4ade80;
+    --note:#ffb877;
+    --rest-bg:#5b6470;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    padding-bottom:60px;
+  }
+  .wrap{max-width:760px;margin:0 auto;padding:0 16px;}
+
+  .navbar{
+    position:sticky;top:0;z-index:50;
+    background:rgba(10,10,15,.97);backdrop-filter:blur(6px);
+    padding:12px 16px 10px;border-bottom:1px solid var(--card-border);
+  }
+  .navbar-inner{max-width:760px;margin:0 auto;}
+  .daynav{display:flex;gap:6px;overflow-x:auto;-webkit-overflow-scrolling:touch;}
+  .daynav button{
+    flex:0 0 auto;background:transparent;border:1px solid var(--card-border);
+    color:var(--text-dim);font-size:12px;font-weight:700;letter-spacing:.03em;
+    padding:9px 13px;border-radius:8px;cursor:pointer;white-space:nowrap;
+    transition:background .12s,color .12s;
+  }
+  .daynav button.active{color:#0a0a0f;border-color:transparent;}
+  .daynav button.active[data-type="push"]{background:var(--push);}
+  .daynav button.active[data-type="pull"]{background:var(--pull);}
+  .daynav button.active[data-type="legs"]{background:var(--legs);}
+  .daynav button.active[data-type="rest"]{background:var(--rest-bg);color:#fff;}
+
+  .content{padding-top:18px;}
+  .day{display:none;}
+  .day.active{display:block;}
+
+  .day-title{font-size:30px;font-weight:800;letter-spacing:-0.01em;margin:0;}
+  .day-title .label{font-weight:500;color:var(--text-dim);margin-left:4px;}
+  .day-sub{color:var(--text-dim);font-size:14px;margin:4px 0 16px;}
+
+  .why-box{
+    font-size:13px;color:#c9c9d2;background:rgba(255,255,255,.03);
+    border:1px solid var(--card-border);border-radius:10px;padding:12px 14px;
+    margin-bottom:16px;line-height:1.5;
+  }
+  .why-box b{color:var(--text);}
+
+  .section-label{
+    font-size:12px;font-weight:700;letter-spacing:.08em;color:var(--text-faint);
+    text-transform:uppercase;margin:24px 0 10px;display:flex;align-items:center;gap:8px;
+  }
+  .section-label .count{
+    background:var(--card-border);color:var(--text-dim);font-size:10px;
+    padding:2px 7px;border-radius:10px;font-weight:700;
+  }
+  .section-sub{font-size:12px;font-style:italic;color:var(--text-faint);margin:-6px 0 10px;}
+
+  .card{
+    background:var(--card);border:1px solid var(--card-border);border-radius:10px;
+    margin-bottom:8px;padding:14px 16px;display:flex;justify-content:space-between;
+    align-items:center;gap:14px;
+  }
+  .card.featured{border-width:1.5px;}
+  .day[data-type="push"] .card.featured{border-color:var(--push);}
+  .day[data-type="pull"] .card.featured{border-color:var(--pull);}
+  .day[data-type="legs"] .card.featured{border-color:var(--legs);}
+  .card .left{flex:1;min-width:0;}
+  .ex-name{font-size:16px;font-weight:700;margin:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+  .ex-badge{
+    font-size:9.5px;font-weight:800;letter-spacing:.04em;padding:2px 6px;border-radius:4px;
+    text-transform:uppercase;
+  }
+  .ex-badge.bis{background:#ffd24d;color:#1f1604;}
+  .ex-badge.new{background:#9fe6b8;color:#06170d;}
+  .ex-current{font-size:13.5px;font-style:italic;color:var(--note);margin:4px 0 2px;font-weight:600;}
+  .ex-current::before{content:"\25A0  ";font-size:9px;}
+  .ex-meta{font-size:13px;color:var(--text-dim);margin:2px 0;}
+  .ex-rest{font-size:12.5px;color:#7dd6a3;margin-top:4px;}
+  .ex-rest::before{content:"\25A0  ";font-size:9px;}
+  .ex-safety{font-size:12px;color:#ff8a8a;margin-top:4px;font-weight:600;}
+  .ex-safety::before{content:"\26A0  ";}
+  .ex-amount{font-size:18px;font-weight:800;text-align:right;flex:0 0 auto;white-space:nowrap;}
+  .day[data-type="push"] .ex-amount{color:var(--push);}
+  .day[data-type="pull"] .ex-amount{color:var(--pull);}
+  .day[data-type="legs"] .ex-amount{color:var(--legs);}
+
+  .hiit-box{
+    background:linear-gradient(135deg, rgba(255,107,107,.1), rgba(255,107,107,.03));
+    border:1px solid rgba(255,107,107,.25);border-radius:10px;padding:16px;margin-top:8px;
+  }
+  .day[data-type="pull"] .hiit-box{
+    background:linear-gradient(135deg, rgba(77,159,255,.1), rgba(77,159,255,.03));
+    border-color:rgba(77,159,255,.25);
+  }
+  .hiit-title{font-weight:800;font-size:15px;margin:0 0 6px;}
+  .hiit-detail{font-size:13px;color:var(--text-dim);line-height:1.6;}
+
+  .restday{text-align:center;padding:60px 20px;color:var(--text-dim);}
+  .restday h2{color:var(--text);font-size:26px;margin-bottom:6px;}
+
+  .footer-note{
+    margin-top:30px;padding:14px 16px;background:rgba(255,107,107,.08);
+    border:1px solid rgba(255,107,107,.25);border-radius:10px;font-size:13px;
+    color:#ffb3b3;font-weight:700;text-align:center;letter-spacing:.02em;
+  }
+  .calorie-note{
+    margin-top:14px;padding:12px 14px;background:rgba(77,159,255,.07);
+    border:1px solid rgba(77,159,255,.2);border-radius:10px;font-size:12.5px;
+    color:#9fc4ed;line-height:1.5;text-align:left;
+  }
+
+  /* logging widget */
+  .card{flex-wrap:wrap;}
+  .log-slot{flex-basis:100%;width:100%;margin-top:10px;}
+  .log-last{
+    font-size:12px;color:var(--text-faint);margin:0 0 8px;
+    background:rgba(255,255,255,.03);border-radius:6px;padding:6px 10px;
+  }
+  .log-last b{color:var(--note);font-weight:700;}
+  .log-form{display:flex;gap:6px;flex-wrap:wrap;align-items:center;}
+  .log-form input{
+    background:#0d0d12;border:1px solid var(--card-border);color:var(--text);
+    border-radius:6px;padding:7px 9px;font-size:13px;width:64px;
+  }
+  .log-form input.note-input{width:120px;flex:1;min-width:90px;}
+  .log-form input::placeholder{color:var(--text-faint);}
+  .log-form button{
+    background:var(--card-border);color:var(--text);border:none;border-radius:6px;
+    padding:7px 12px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;
+  }
+  .day[data-type="push"] .log-form button.primary{background:var(--push);color:#1a0808;}
+  .day[data-type="pull"] .log-form button.primary{background:var(--pull);color:#06121f;}
+  .day[data-type="legs"] .log-form button.primary{background:var(--legs);color:#06170d;}
+  .log-sets{margin-top:6px;display:flex;flex-direction:column;gap:3px;}
+  .log-set-row{
+    font-size:12px;color:var(--text-dim);display:flex;justify-content:space-between;
+    background:rgba(255,255,255,.02);border-radius:5px;padding:4px 8px;
+  }
+  .log-set-row .del{color:var(--text-faint);cursor:pointer;font-weight:700;}
+  .log-history{margin-top:10px;}
+  .log-session-header{
+    font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;
+    color:var(--text-faint);padding:5px 0 2px;border-top:1px solid var(--card-border);margin-top:4px;
+  }
+  .log-session-header:first-child{border-top:none;margin-top:0;}
+  .log-toggle{
+    font-size:12px;color:var(--text-faint);cursor:pointer;margin-top:6px;
+    text-decoration:underline;display:inline-block;
+  }
+
+  /* backup toolbar */
+  .toolbar{
+    display:flex;gap:8px;justify-content:flex-end;margin-top:8px;
+  }
+  .toolbar button{
+    background:transparent;border:1px solid var(--card-border);color:var(--text-faint);
+    font-size:11px;font-weight:700;letter-spacing:.02em;padding:5px 10px;
+    border-radius:6px;cursor:pointer;
+  }
+  .toolbar button:active{background:var(--card-border);color:var(--text);}
+</style>
+</head>
+<body>
+
+<div class="navbar">
+  <div class="navbar-inner">
+    <div class="daynav" id="daynav">
+      <button data-type="push">MON</button>
+      <button data-type="pull">TUE</button>
+      <button data-type="legs">WED</button>
+      <button data-type="push">THU</button>
+      <button data-type="pull">FRI</button>
+      <button data-type="legs">SAT</button>
+      <button data-type="rest">SUN</button>
+    </div>
+    <div class="toolbar">
+      <button id="exportBtn" type="button">Export Backup</button>
+      <button id="importBtn" type="button">Import Backup</button>
+      <input type="file" id="importFile" accept="application/json" style="display:none;">
+    </div>
+  </div>
+</div>
+
+<div class="wrap content">
+
+  <!-- ================= MONDAY ================= -->
+  <div class="day" data-type="push" data-day="0">
+    <h1 class="day-title">MONDAY <span class="label">Push</span></h1>
+    <div class="day-sub">Chest &middot; Shoulders &middot; Triceps</div>
+    <div class="why-box"><b>Why this lineup:</b> compounds first while you're fresh (bench, OHP), single-joint work last when only the small muscle needs to be fried. Every exercise here is the best loadable option for its muscle &mdash; no redundant overlap.</div>
+
+    <div class="section-label">Warmup <span class="count">~7 min</span></div>
+    <div class="card"><div class="left"><p class="ex-name">Arm Circles + Scapular Push-Ups</p><p class="ex-meta">30 sec each direction, then 2&times;15 scap push-ups (on hands/knees or in plank, push shoulder blades apart and together)</p></div><div class="ex-amount">2 min</div></div>
+    <div class="card"><div class="left"><p class="ex-name">Incline Push-Ups</p><p class="ex-meta">Hands on bench, slow tempo &mdash; primes the bench pattern</p></div><div class="ex-amount">2&times;10</div></div>
+    <div class="card"><div class="left"><p class="ex-name">Empty-Bar Bench Ramp</p><p class="ex-meta">Bar only, then one light loaded set</p></div><div class="ex-amount">2&times;8</div></div>
+
+    <div class="section-label">Main Lifts <span class="count">6 exercises</span></div>
+
+    <div class="card featured" data-log-id="bench-press"><div class="left">
+      <p class="ex-name">Barbell Bench Press <span class="ex-badge bis">Best in Slot</span></p>
+      <p class="ex-current">Start at a weight you can hit 6 clean reps with &mdash; add weight when 4&times;8 feels solid</p>
+      <p class="ex-meta">In a rack, safety pins set just below chest height. Nothing builds raw chest/tricep mass faster.</p>
+      <p class="ex-safety">No spotter &mdash; safeties MUST be set before unracking, every set</p>
+      <p class="ex-rest">2&ndash;3 min between sets &middot; 2 min before next exercise</p>
+    
+      <div class="log-slot" data-for="bench-press" data-slot-id="slot-1"></div>
+    </div><div class="ex-amount">4&times;6&ndash;8</div></div>
+
+    <div class="card featured" data-log-id="overhead-press"><div class="left">
+      <p class="ex-name">Standing Barbell Overhead Press <span class="ex-badge bis">Best in Slot</span></p>
+      <p class="ex-current">Start light &mdash; this is a new pattern (standing vs seated DB)</p>
+      <p class="ex-meta">Full-body shoulder builder; standing recruits core/stabilizers the seated DB version skips entirely</p>
+      <p class="ex-safety">In the rack with safeties, or push press off the floor if no rack free</p>
+      <p class="ex-rest">2 min between sets &middot; 90 sec before next exercise</p>
+    
+      <div class="log-slot" data-for="overhead-press" data-slot-id="slot-2"></div>
+    </div><div class="ex-amount">4&times;6&ndash;8</div></div>
+
+    <div class="card" data-log-id="close-grip-bench"><div class="left">
+      <p class="ex-name">Close-Grip Bench Press <span class="ex-badge new">New</span></p>
+      <p class="ex-current">Start light &mdash; same rack as regular bench, hands shoulder-width or just inside</p>
+      <p class="ex-meta">Elbows at 45 degrees, bar to lower chest &mdash; full range of motion, best tricep/inner chest compound available on your setup</p>
+      <p class="ex-rest">90 sec between sets &middot; 60 sec before next exercise</p>
+    
+      <div class="log-slot" data-for="close-grip-bench" data-slot-id="slot-3"></div>
+    </div><div class="ex-amount">3&times;8&ndash;12</div></div>
+
+    <div class="card" data-log-id="incline-barbell-press"><div class="left">
+      <p class="ex-name">Incline Barbell Bench Press <span class="ex-badge new">New</span></p>
+      <p class="ex-current">Start lighter than your flat bench &mdash; incline is harder, new bar path to learn</p>
+      <p class="ex-meta">Adjustable bench in the rack, set to 30&ndash;45 degrees &mdash; upper chest angle the flat press doesn't fully hit, now with full barbell loading</p>
+      <p class="ex-safety">Safeties set before every set, same as flat bench</p>
+      <p class="ex-rest">90 sec between sets &middot; 60 sec before next exercise</p>
+    
+      <div class="log-slot" data-for="incline-barbell-press" data-slot-id="slot-4"></div>
+    </div><div class="ex-amount">3&times;8&ndash;10</div></div>
+
+    <div class="card" data-log-id="cable-lateral-raise"><div class="left">
+      <p class="ex-name">Cable Lateral Raises</p>
+      <p class="ex-current">Start light &mdash; cable keeps tension on the delt through the whole rep, which fixes the form issue DBs gave you</p>
+      <p class="ex-meta">Side delt &mdash; constant tension beats free-weight laterals for this muscle</p>
+      <p class="ex-rest">60 sec between sets &middot; 45 sec before next exercise</p>
+    
+      <div class="log-slot" data-for="cable-lateral-raise" data-slot-id="slot-5"></div>
+    </div><div class="ex-amount">3&times;15</div></div>
+
+    <div class="card" data-log-id="overhead-tricep-ext"><div class="left">
+      <p class="ex-name">Overhead Cable Tricep Extension</p>
+      <p class="ex-current">Medium cable stack</p>
+      <p class="ex-meta">Stretch-position tricep work &mdash; pushdowns alone miss this angle, this is the better finisher</p>
+      <p class="ex-rest">60 sec between sets &middot; 45 sec before next exercise</p>
+    
+      <div class="log-slot" data-for="overhead-tricep-ext" data-slot-id="slot-6"></div>
+    </div><div class="ex-amount">3&times;12</div></div>
+
+    <div class="section-label">Conditioning</div>
+    <div class="hiit-box">
+      <p class="hiit-title">HIIT &mdash; Bike or Rower Sprints</p>
+      <p class="hiit-detail">5 min easy warmup, then 8 rounds of 20 sec max effort / 40 sec easy. ~12 min total. Upper body lifting today means your legs are fresh for this &mdash; go hard.</p>
+    </div>
+
+    <div class="section-label">Recovery</div>
+    <div class="card"><div class="left"><p class="ex-name">Sauna</p><p class="ex-meta">15 min within 30 min of finishing</p></div><div class="ex-amount">15 min</div></div>
+  </div>
+
+  <!-- ================= TUESDAY ================= -->
+  <div class="day" data-type="pull" data-day="1">
+    <h1 class="day-title">TUESDAY <span class="label">Pull</span></h1>
+    <div class="day-sub">Back &middot; Biceps &middot; Rear Delts</div>
+    <div class="why-box"><b>Why this lineup:</b> deadlift is the single best fat-loss/muscle-building movement in the entire program &mdash; it recruits more total muscle than anything else you'll do this week. Pull-ups stay in as your top vertical pull while you build toward a strict rep.</div>
+
+    <div class="section-label">Warmup <span class="count">~8 min</span></div>
+    <div class="card"><div class="left"><p class="ex-name">Hip Hinge Drill</p><p class="ex-meta">Broomstick or empty bar along your spine, hips back, neutral back &mdash; rehearses the exact deadlift pattern before any weight goes on</p></div><div class="ex-amount">2&times;10</div></div>
+    <div class="card"><div class="left"><p class="ex-name">Dead Hangs</p><p class="ex-meta">Relaxed shoulders, opens lats, doubles as grip prep</p></div><div class="ex-amount">3&times;20 sec</div></div>
+    <div class="card"><div class="left"><p class="ex-name">Bar-Only Deadlift Ramp</p><p class="ex-meta">Empty bar, then 1 light loaded set &mdash; groove the hinge before adding real weight</p></div><div class="ex-amount">2&times;5</div></div>
+
+    <div class="section-label">Main Lifts <span class="count">6 exercises</span></div>
+
+    <div class="card featured" data-log-id="deadlift"><div class="left">
+      <p class="ex-name">Conventional Deadlift <span class="ex-badge bis">Best in Slot</span></p>
+      <p class="ex-current">Start conservative &mdash; this is a new lift, prioritize form over weight for the first 2&ndash;3 weeks</p>
+      <p class="ex-meta">Off the floor, barbell. The single highest muscle-recruitment, most calorie-expensive lift available &mdash; nothing else replaces it</p>
+      <p class="ex-safety">No rack needed, but keep weight conservative while you're solo &mdash; this is the lift most likely to go wrong if ego creeps in</p>
+      <p class="ex-rest">2&ndash;3 min between sets &middot; 90 sec before next exercise</p>
+    
+      <div class="log-slot" data-for="deadlift" data-slot-id="slot-7"></div>
+    </div><div class="ex-amount">4&times;5&ndash;6</div></div>
+
+    <div class="card featured" data-log-id="pull-up-progression"><div class="left">
+      <p class="ex-name">Pull-Up Progression <span class="ex-badge bis">Best in Slot</span></p>
+      <p class="ex-current">Negatives: 3-5 sec controlled lower from top. Assisted machine: dial in the lightest assist that still lets you fail by rep 8, reduce assist weight as it gets easy. No assisted machine? Jumping pull-ups instead &mdash; jump to assist the pull up, control the lower.</p>
+      <p class="ex-meta">Bodyweight vertical pull &mdash; nothing builds the lats like this, lat pulldown is the backup, not the main event</p>
+      <p class="ex-rest">90 sec between sets &middot; 60 sec before next exercise</p>
+    
+      <div class="log-slot" data-for="pull-up-progression" data-slot-id="slot-8"></div>
+    </div><div class="ex-amount">4&times;3&ndash;8</div></div>
+
+    <div class="card" data-log-id="barbell-row"><div class="left">
+      <p class="ex-name">Barbell Row</p>
+      <p class="ex-current">New lift &mdash; start light, focus on flat back</p>
+      <p class="ex-meta">Heaviest loadable mid-back compound; replaces seated cable rows as your main horizontal pull</p>
+      <p class="ex-rest">90 sec between sets &middot; 60 sec before next exercise</p>
+    
+      <div class="log-slot" data-for="barbell-row" data-slot-id="slot-9"></div>
+    </div><div class="ex-amount">4&times;8&ndash;10</div></div>
+
+    <div class="card" data-log-id="lat-pulldown"><div class="left">
+      <p class="ex-name">Lat Pulldown</p>
+      <p class="ex-current">121s &rarr; 110s &mdash; switch when form isn't sustainable</p>
+      <p class="ex-meta">Volume work below your pull-up capacity &mdash; fills in reps your pull-ups can't yet hit</p>
+      <p class="ex-rest">75 sec between sets &middot; 45 sec before next exercise</p>
+    
+      <div class="log-slot" data-for="lat-pulldown" data-slot-id="slot-10"></div>
+    </div><div class="ex-amount">3&times;10&ndash;12</div></div>
+
+    <div class="card" data-log-id="face-pulls"><div class="left">
+      <p class="ex-name">Face Pulls</p>
+      <p class="ex-current">44s &times;2 sets, then 38.5s when form suffers</p>
+      <p class="ex-meta">Rear delt/posture &mdash; no better substitute exists for this exact angle</p>
+      <p class="ex-rest">60 sec between sets &middot; 45 sec before next exercise</p>
+    
+      <div class="log-slot" data-for="face-pulls" data-slot-id="slot-11"></div>
+    </div><div class="ex-amount">3&times;15</div></div>
+
+    <div class="card" data-log-id="21s-dropset"><div class="left">
+      <p class="ex-name">Modified 21s Dropset</p>
+      <p class="ex-current">15s &rarr; 10s &rarr; 5s &mdash; all three variations at each weight before dropping</p>
+      <p class="ex-meta">One set = 9 exercises straight through, no rest between: 7&times; standing @ 15s &rarr; 7&times; hammer @ 15s &rarr; 7&times; reverse @ 15s &rarr; 7&times; standing @ 10s &rarr; 7&times; hammer @ 10s &rarr; 7&times; reverse @ 10s &rarr; 7&times; standing @ 5s &rarr; 7&times; hammer @ 5s &rarr; 7&times; reverse @ 5s</p>
+      <p class="ex-rest">2 min between sets</p>
+    
+      <div class="log-slot" data-for="21s-dropset" data-slot-id="slot-12"></div>
+    </div><div class="ex-amount">3 sets</div></div>
+
+    <div class="section-label">Conditioning</div>
+    <div class="hiit-box">
+      <p class="hiit-title">HIIT &mdash; Bike or Rower Sprints</p>
+      <p class="hiit-detail">5 min easy warmup, then 8 rounds of 20 sec max effort / 40 sec easy. ~12 min total.</p>
+    </div>
+
+    <div class="section-label">Recovery</div>
+    <div class="card"><div class="left"><p class="ex-name">Sauna</p><p class="ex-meta">Targets the back/lat soreness directly</p></div><div class="ex-amount">15 min</div></div>
+  </div>
+
+  <!-- ================= WEDNESDAY ================= -->
+  <div class="day" data-type="legs" data-day="2">
+    <h1 class="day-title">WEDNESDAY <span class="label">Legs</span></h1>
+    <div class="day-sub">Quads &middot; Hamstrings &middot; Glutes &middot; Core</div>
+    <div class="why-box"><b>Why this lineup:</b> back squat anchors the day &mdash; no other leg exercise builds total mass and burns calories as efficiently. RDL with a barbell lets you load heavier than DBs ever could. Everything after that fills gaps the two compounds leave.</div>
+
+    <div class="section-label">Warmup <span class="count">~8 min</span></div>
+    <div class="card"><div class="left"><p class="ex-name">Leg Swings (front/back + side/side)</p><p class="ex-meta">10 each direction, each leg</p></div><div class="ex-amount">2 min</div></div>
+    <div class="card"><div class="left"><p class="ex-name">Bodyweight Squats</p><p class="ex-meta">Full depth, controlled &mdash; check how knees/hips feel today</p></div><div class="ex-amount">2&times;15</div></div>
+    <div class="card"><div class="left"><p class="ex-name">Empty-Bar Squat Ramp</p><p class="ex-meta">Bar only, then 1 light loaded set &mdash; groove the squat pattern before real weight</p></div><div class="ex-amount">2&times;8</div></div>
+
+    <div class="section-label">Main Lifts <span class="count">6 exercises</span></div>
+
+    <div class="card featured" data-log-id="back-squat"><div class="left">
+      <p class="ex-name">Barbell Back Squat <span class="ex-badge bis">Best in Slot</span></p>
+      <p class="ex-current">Start at a weight you can hit 6 clean reps with &mdash; this replaces deep DB squats as your main lift</p>
+      <p class="ex-meta">In a rack, safety pins set at the bottom of your squat depth. The single best quad/glute mass builder that exists.</p>
+      <p class="ex-safety">No spotter &mdash; safeties MUST be set before every set, no exceptions</p>
+      <p class="ex-rest">2&ndash;3 min between sets &middot; 90 sec before next exercise</p>
+    
+      <div class="log-slot" data-for="back-squat" data-slot-id="slot-13"></div>
+    </div><div class="ex-amount">4&times;6&ndash;8</div></div>
+
+    <div class="card featured" data-log-id="barbell-rdl"><div class="left">
+      <p class="ex-name">Barbell Romanian Deadlift <span class="ex-badge bis">Best in Slot</span></p>
+      <p class="ex-current">Start lighter than your DB RDL numbers &mdash; new bar path to learn</p>
+      <p class="ex-meta">Replaces DB RDLs &mdash; a barbell lets you keep adding weight long after DBs run out of room to load</p>
+      <p class="ex-rest">2 min between sets &middot; 90 sec before next exercise</p>
+    
+      <div class="log-slot" data-for="barbell-rdl" data-slot-id="slot-14"></div>
+    </div><div class="ex-amount">4&times;8&ndash;10</div></div>
+
+    <div class="card" data-log-id="walking-lunges"><div class="left">
+      <p class="ex-name">Walking Lunges (loaded)</p>
+      <p class="ex-current">20s DBs (1 rep = R+L)</p>
+      <p class="ex-meta">Unilateral work the bilateral squat/RDL can't address &mdash; corrects side-to-side imbalances</p>
+      <p class="ex-rest">75 sec between sets &middot; 45 sec before next exercise</p>
+    
+      <div class="log-slot" data-for="walking-lunges" data-slot-id="slot-15"></div>
+    </div><div class="ex-amount">3&times;10 each</div></div>
+
+    <div class="card" data-log-id="leg-press"><div class="left">
+      <p class="ex-name">Leg Press</p>
+      <p class="ex-current">270 total &mdash; second compound for extra quad volume without more spinal load</p>
+      <p class="ex-meta">Quads/glutes &mdash; here for volume, not as the main lift anymore</p>
+      <p class="ex-rest">2 min between sets &middot; 90 sec before next exercise</p>
+    
+      <div class="log-slot" data-for="leg-press" data-slot-id="slot-16"></div>
+    </div><div class="ex-amount">3&times;10&ndash;12</div></div>
+
+    <div class="card" data-log-id="hamstring-curl"><div class="left">
+      <p class="ex-name">Seated Hamstring Curl</p>
+      <p class="ex-current">120s &mdash; down fast (not too fast), pause a sec, 2&ndash;3 sec up</p>
+      <p class="ex-meta">Hamstring isolation the RDL alone doesn't fully cover</p>
+      <p class="ex-rest">60 sec between sets &middot; 45 sec before next exercise</p>
+    
+      <div class="log-slot" data-for="hamstring-curl" data-slot-id="slot-17"></div>
+    </div><div class="ex-amount">3&times;12</div></div>
+
+    <div class="card" data-log-id="calf-raise"><div class="left">
+      <p class="ex-name">Standing Calf Raise</p>
+      <p class="ex-current">Bodyweight or machine</p>
+      <p class="ex-meta">Pause at stretch, squeeze at top</p>
+      <p class="ex-rest">60 sec between sets &middot; 45 sec before next exercise</p>
+    
+      <div class="log-slot" data-for="calf-raise" data-slot-id="slot-18"></div>
+    </div><div class="ex-amount">3&times;15</div></div>
+
+    <div class="section-label">Core &amp; Finishers</div>
+    <div class="card"><div class="left"><p class="ex-name">Hanging Knee Raises</p><p class="ex-meta">Control the swing</p><p class="ex-rest">60 sec between sets &middot; 45 sec before next exercise</p></div><div class="ex-amount">3&times;15</div></div>
+    <div class="card"><div class="left"><p class="ex-name">Plank</p><p class="ex-meta">Squeeze glutes + brace abs</p><p class="ex-rest">60 sec between sets &middot; 45 sec before next exercise</p></div><div class="ex-amount">3&times;45 sec</div></div>
+
+    <div class="section-label">Conditioning</div>
+    <div class="card"><div class="left">
+      <p class="ex-name">Incline Ramp Treadmill</p>
+      <p class="ex-meta">3 mph throughout &mdash; step up incline only when the current stage feels doable, no break between stages (incline changes on the fly)</p>
+      <p class="ex-rest">Stage 1: 8% &middot; 10 min &rarr; Stage 2: 10% &middot; 6 min &rarr; Stage 3: 12% &middot; 2.5 min &rarr; Stage 4: 15% &middot; 1.5 min</p>
+    </div><div class="ex-amount">20 min</div></div>
+
+    <div class="section-label">Recovery</div>
+    <div class="card"><div class="left"><p class="ex-name">Jacuzzi</p><p class="ex-meta">Joints (knees, low back) took the brunt today</p></div><div class="ex-amount">10&ndash;15 min</div></div>
+  </div>
+
+  <!-- ================= THURSDAY ================= -->
+  <div class="day" data-type="push" data-day="3">
+    <h1 class="day-title">THURSDAY <span class="label">Push</span></h1>
+    <div class="day-sub">Chest &middot; Shoulders &middot; Triceps</div>
+    <div class="why-box"><b>Why this lineup:</b> same exercises as Monday, on purpose &mdash; hitting the same compound twice a week is how you actually get stronger at it. Beat Monday's numbers, even by a little.</div>
+
+    <div class="section-label">Warmup <span class="count">~7 min</span></div>
+    <div class="card"><div class="left"><p class="ex-name">Arm Circles + Scapular Push-Ups</p><p class="ex-meta">30 sec each direction, then 2&times;15 scap push-ups (on hands/knees or in plank, push shoulder blades apart and together)</p></div><div class="ex-amount">2 min</div></div>
+    <div class="card"><div class="left"><p class="ex-name">Incline Push-Ups</p><p class="ex-meta">Hands on bench, slow tempo</p></div><div class="ex-amount">2&times;10</div></div>
+    <div class="card"><div class="left"><p class="ex-name">Empty-Bar Bench Ramp</p><p class="ex-meta">Bar only, then one light loaded set</p></div><div class="ex-amount">2&times;8</div></div>
+
+    <div class="section-label">Main Lifts <span class="count">6 exercises</span></div>
+
+    <div class="card featured" data-log-id="bench-press"><div class="left">
+      <p class="ex-name">Barbell Bench Press</p>
+      <p class="ex-current">Match or beat Monday</p>
+      <p class="ex-meta">Rack with safeties set below chest height</p>
+      <p class="ex-safety">No spotter &mdash; safeties MUST be set before unracking, every set</p>
+      <p class="ex-rest">2&ndash;3 min between sets &middot; 90 sec before next exercise</p>
+    
+      <div class="log-slot" data-for="bench-press" data-slot-id="slot-19"></div>
+    </div><div class="ex-amount">4&times;6&ndash;8</div></div>
+
+    <div class="card featured" data-log-id="overhead-press"><div class="left">
+      <p class="ex-name">Standing Barbell Overhead Press</p>
+      <p class="ex-current">Match or beat Monday</p>
+      <p class="ex-meta">Standing &mdash; full-body shoulder builder</p>
+      <p class="ex-rest">2 min between sets &middot; 90 sec before next exercise</p>
+    
+      <div class="log-slot" data-for="overhead-press" data-slot-id="slot-20"></div>
+    </div><div class="ex-amount">4&times;6&ndash;8</div></div>
+
+    <div class="card" data-log-id="close-grip-bench"><div class="left">
+      <p class="ex-name">Close-Grip Bench Press</p>
+      <p class="ex-current">Match or beat Monday</p>
+      <p class="ex-meta">Elbows at 45 degrees, bar to lower chest, full range of motion</p>
+      <p class="ex-rest">90 sec between sets &middot; 60 sec before next exercise</p>
+    
+      <div class="log-slot" data-for="close-grip-bench" data-slot-id="slot-21"></div>
+    </div><div class="ex-amount">3&times;8&ndash;12</div></div>
+
+    <div class="card" data-log-id="incline-barbell-press"><div class="left">
+      <p class="ex-name">Incline Barbell Bench Press</p>
+      <p class="ex-current">Match or beat Monday</p>
+      <p class="ex-meta">Adjustable bench in rack, 30&ndash;45 degrees</p>
+      <p class="ex-safety">Safeties set before every set</p>
+      <p class="ex-rest">90 sec between sets &middot; 60 sec before next exercise</p>
+    
+      <div class="log-slot" data-for="incline-barbell-press" data-slot-id="slot-22"></div>
+    </div><div class="ex-amount">3&times;8&ndash;10</div></div>
+
+    <div class="card" data-log-id="cable-lateral-raise"><div class="left">
+      <p class="ex-name">Cable Lateral Raises</p>
+      <p class="ex-current">Match or beat Monday</p>
+      <p class="ex-meta">Side delt, constant tension</p>
+      <p class="ex-rest">60 sec between sets &middot; 45 sec before next exercise</p>
+    
+      <div class="log-slot" data-for="cable-lateral-raise" data-slot-id="slot-23"></div>
+    </div><div class="ex-amount">3&times;15</div></div>
+
+    <div class="card" data-log-id="overhead-tricep-ext"><div class="left">
+      <p class="ex-name">Overhead Cable Tricep Extension</p>
+      <p class="ex-current">Match or beat Monday</p>
+      <p class="ex-meta">Stretch-position tricep finisher</p>
+      <p class="ex-rest">60 sec between sets &middot; 45 sec before next exercise</p>
+    
+      <div class="log-slot" data-for="overhead-tricep-ext" data-slot-id="slot-24"></div>
+    </div><div class="ex-amount">3&times;12</div></div>
+
+    <div class="section-label">Conditioning</div>
+    <div class="hiit-box">
+      <p class="hiit-title">HIIT &mdash; Bike or Rower Sprints</p>
+      <p class="hiit-detail">5 min easy warmup, then 8 rounds of 20 sec max effort / 40 sec easy. ~12 min total.</p>
+    </div>
+
+    <div class="section-label">Recovery</div>
+    <div class="card"><div class="left"><p class="ex-name">Sauna</p><p class="ex-meta">15 min within 30 min of finishing</p></div><div class="ex-amount">15 min</div></div>
+  </div>
+
+  <!-- ================= FRIDAY ================= -->
+  <div class="day" data-type="pull" data-day="4">
+    <h1 class="day-title">FRIDAY <span class="label">Pull</span></h1>
+    <div class="day-sub">Back &middot; Biceps &middot; Rear Delts</div>
+    <div class="why-box"><b>Why this lineup:</b> same as Tuesday &mdash; deadlift and pull-ups twice a week is the fastest way to actually get better at both.</div>
+
+    <div class="section-label">Warmup <span class="count">~8 min</span></div>
+    <div class="card"><div class="left"><p class="ex-name">Hip Hinge Drill</p><p class="ex-meta">Broomstick or empty bar along your spine, hips back, neutral back</p></div><div class="ex-amount">2&times;10</div></div>
+    <div class="card"><div class="left"><p class="ex-name">Dead Hangs</p><p class="ex-meta">Relaxed shoulders, grip prep</p></div><div class="ex-amount">3&times;20 sec</div></div>
+    <div class="card"><div class="left"><p class="ex-name">Bar-Only Deadlift Ramp</p><p class="ex-meta">Empty bar, then 1 light loaded set</p></div><div class="ex-amount">2&times;5</div></div>
+
+    <div class="section-label">Main Lifts <span class="count">6 exercises</span></div>
+
+    <div class="card featured" data-log-id="deadlift"><div class="left">
+      <p class="ex-name">Conventional Deadlift</p>
+      <p class="ex-current">Match or beat Tuesday &mdash; only add weight if Tuesday's form was clean</p>
+      <p class="ex-meta">Off the floor, barbell</p>
+      <p class="ex-safety">Keep weight conservative while solo &mdash; form over ego, every set</p>
+      <p class="ex-rest">2&ndash;3 min between sets &middot; 90 sec before next exercise</p>
+    
+      <div class="log-slot" data-for="deadlift" data-slot-id="slot-25"></div>
+    </div><div class="ex-amount">4&times;5&ndash;6</div></div>
+
+    <div class="card featured" data-log-id="pull-up-progression"><div class="left">
+      <p class="ex-name">Pull-Up Progression</p>
+      <p class="ex-current">Match or beat Tuesday's controlled-lower time / assisted reps</p>
+      <p class="ex-meta">Negatives + assisted machine (or jumping pull-ups if no machine)</p>
+      <p class="ex-rest">90 sec between sets &middot; 60 sec before next exercise</p>
+    
+      <div class="log-slot" data-for="pull-up-progression" data-slot-id="slot-26"></div>
+    </div><div class="ex-amount">4&times;3&ndash;8</div></div>
+
+    <div class="card" data-log-id="barbell-row"><div class="left">
+      <p class="ex-name">Barbell Row</p>
+      <p class="ex-current">Match or beat Tuesday</p>
+      <p class="ex-meta">Mid-back compound</p>
+      <p class="ex-rest">90 sec between sets &middot; 60 sec before next exercise</p>
+    
+      <div class="log-slot" data-for="barbell-row" data-slot-id="slot-27"></div>
+    </div><div class="ex-amount">4&times;8&ndash;10</div></div>
+
+    <div class="card" data-log-id="lat-pulldown"><div class="left">
+      <p class="ex-name">Lat Pulldown</p>
+      <p class="ex-current">Match or beat Tuesday</p>
+      <p class="ex-meta">Volume below pull-up capacity</p>
+      <p class="ex-rest">75 sec between sets &middot; 45 sec before next exercise</p>
+    
+      <div class="log-slot" data-for="lat-pulldown" data-slot-id="slot-28"></div>
+    </div><div class="ex-amount">3&times;10&ndash;12</div></div>
+
+    <div class="card" data-log-id="face-pulls"><div class="left">
+      <p class="ex-name">Face Pulls</p>
+      <p class="ex-current">Light cable</p>
+      <p class="ex-meta">Rear delt/posture</p>
+      <p class="ex-rest">60 sec between sets &middot; 45 sec before next exercise</p>
+    
+      <div class="log-slot" data-for="face-pulls" data-slot-id="slot-29"></div>
+    </div><div class="ex-amount">3&times;15</div></div>
+
+    <div class="card" data-log-id="21s-dropset"><div class="left">
+      <p class="ex-name">Modified 21s Dropset</p>
+      <p class="ex-current">Match or beat Tuesday &mdash; 15s &rarr; 10s &rarr; 5s</p>
+      <p class="ex-meta">7&times; standing &rarr; 7&times; hammer &rarr; 7&times; reverse @ 15s, then 10s, then 5s &mdash; no rest between, 2 min between sets</p>
+      <p class="ex-rest">2 min between sets</p>
+    
+      <div class="log-slot" data-for="21s-dropset" data-slot-id="slot-30"></div>
+    </div><div class="ex-amount">3 sets</div></div>
+
+    <div class="section-label">Conditioning</div>
+    <div class="hiit-box">
+      <p class="hiit-title">HIIT &mdash; Bike or Rower Sprints</p>
+      <p class="hiit-detail">5 min easy warmup, then 8 rounds of 20 sec max effort / 40 sec easy. ~12 min total. Week's done after this.</p>
+    </div>
+
+    <div class="section-label">Recovery</div>
+    <div class="card"><div class="left"><p class="ex-name">Sauna</p><p class="ex-meta">Week done. You earned this.</p></div><div class="ex-amount">15 min</div></div>
+  </div>
+
+  <!-- ================= SATURDAY ================= -->
+  <div class="day" data-type="legs" data-day="5">
+    <h1 class="day-title">SATURDAY <span class="label">Legs</span></h1>
+    <div class="day-sub">Quads &middot; Hamstrings &middot; Glutes &middot; Core</div>
+    <div class="why-box"><b>Why this lineup:</b> same as Wednesday. Squat and RDL twice a week, every week, is how those numbers actually move.</div>
+
+    <div class="section-label">Warmup <span class="count">~8 min</span></div>
+    <div class="card"><div class="left"><p class="ex-name">Leg Swings (front/back + side/side)</p><p class="ex-meta">10 each direction, each leg</p></div><div class="ex-amount">2 min</div></div>
+    <div class="card"><div class="left"><p class="ex-name">Bodyweight Squats</p><p class="ex-meta">Full depth, controlled</p></div><div class="ex-amount">2&times;15</div></div>
+    <div class="card"><div class="left"><p class="ex-name">Empty-Bar Squat Ramp</p><p class="ex-meta">Bar only, then 1 light loaded set</p></div><div class="ex-amount">2&times;8</div></div>
+
+    <div class="section-label">Main Lifts <span class="count">6 exercises</span></div>
+
+    <div class="card featured" data-log-id="back-squat"><div class="left">
+      <p class="ex-name">Barbell Back Squat</p>
+      <p class="ex-current">Match or beat Wednesday</p>
+      <p class="ex-meta">Rack with safeties at bottom depth</p>
+      <p class="ex-safety">Safeties set before every set, no exceptions</p>
+      <p class="ex-rest">2&ndash;3 min between sets &middot; 90 sec before next exercise</p>
+    
+      <div class="log-slot" data-for="back-squat" data-slot-id="slot-31"></div>
+    </div><div class="ex-amount">4&times;6&ndash;8</div></div>
+
+    <div class="card featured" data-log-id="barbell-rdl"><div class="left">
+      <p class="ex-name">Barbell Romanian Deadlift</p>
+      <p class="ex-current">Match or beat Wednesday</p>
+      <p class="ex-meta">Hamstrings/glutes</p>
+      <p class="ex-rest">2 min between sets &middot; 90 sec before next exercise</p>
+    
+      <div class="log-slot" data-for="barbell-rdl" data-slot-id="slot-32"></div>
+    </div><div class="ex-amount">4&times;8&ndash;10</div></div>
+
+    <div class="card" data-log-id="walking-lunges"><div class="left">
+      <p class="ex-name">Walking Lunges (loaded)</p>
+      <p class="ex-current">20s DBs</p>
+      <p class="ex-meta">Unilateral quad/glute work</p>
+      <p class="ex-rest">75 sec between sets &middot; 45 sec before next exercise</p>
+    
+      <div class="log-slot" data-for="walking-lunges" data-slot-id="slot-33"></div>
+    </div><div class="ex-amount">3&times;10 each</div></div>
+
+    <div class="card" data-log-id="leg-press"><div class="left">
+      <p class="ex-name">Leg Press</p>
+      <p class="ex-current">Beat Wednesday</p>
+      <p class="ex-meta">Extra quad volume</p>
+      <p class="ex-rest">2 min between sets &middot; 90 sec before next exercise</p>
+    
+      <div class="log-slot" data-for="leg-press" data-slot-id="slot-34"></div>
+    </div><div class="ex-amount">3&times;10&ndash;12</div></div>
+
+    <div class="card" data-log-id="hamstring-curl"><div class="left">
+      <p class="ex-name">Seated Hamstring Curl</p>
+      <p class="ex-current">Machine</p>
+      <p class="ex-meta">Hamstring isolation</p>
+      <p class="ex-rest">60 sec between sets &middot; 45 sec before next exercise</p>
+    
+      <div class="log-slot" data-for="hamstring-curl" data-slot-id="slot-35"></div>
+    </div><div class="ex-amount">3&times;12</div></div>
+
+    <div class="card" data-log-id="calf-raise"><div class="left">
+      <p class="ex-name">Standing Calf Raise</p>
+      <p class="ex-current">Bodyweight or machine</p>
+      <p class="ex-meta">Calves</p>
+      <p class="ex-rest">60 sec between sets &middot; 45 sec before next exercise</p>
+    
+      <div class="log-slot" data-for="calf-raise" data-slot-id="slot-36"></div>
+    </div><div class="ex-amount">3&times;15</div></div>
+
+    <div class="section-label">Core &amp; Finishers</div>
+    <div class="card"><div class="left"><p class="ex-name">Hanging Knee Raises</p><p class="ex-meta">Abs &mdash; control the swing</p><p class="ex-rest">60 sec between sets &middot; 45 sec before next exercise</p></div><div class="ex-amount">3&times;15</div></div>
+    <div class="card"><div class="left"><p class="ex-name">Plank</p><p class="ex-meta">Full brace</p><p class="ex-rest">60 sec between sets &middot; 45 sec before next exercise</p></div><div class="ex-amount">3&times;45 sec</div></div>
+
+    <div class="section-label">Conditioning</div>
+    <div class="card"><div class="left">
+      <p class="ex-name">Incline Ramp Treadmill</p>
+      <p class="ex-meta">3 mph throughout &mdash; step up incline only when the current stage feels doable, no break between stages</p>
+      <p class="ex-rest">Stage 1: 8% &middot; 10 min &rarr; Stage 2: 10% &middot; 6 min &rarr; Stage 3: 12% &middot; 2.5 min &rarr; Stage 4: 15% &middot; 1.5 min</p>
+    </div><div class="ex-amount">20 min</div></div>
+
+    <div class="section-label">Recovery</div>
+    <div class="card"><div class="left"><p class="ex-name">Jacuzzi</p><p class="ex-meta">Joints earned this one</p></div><div class="ex-amount">10&ndash;15 min</div></div>
+  </div>
+
+  <!-- ================= SUNDAY ================= -->
+  <div class="day" data-type="rest" data-day="6">
+    <div class="restday">
+      <h2>SUNDAY &mdash; Rest</h2>
+      <p>No lifts, no cardio block. Eat, sleep, recover.</p>
+      <div class="calorie-note">This program is built to maximize muscle and burn per session &mdash; the heavy compounds (squat, deadlift, bench, OHP) recruit more muscle and cost more energy than anything that was in the old plan. But "ripped" ultimately comes from a calorie deficit. This workout is the half of the equation that makes sure what you lose is fat, not muscle &mdash; the deficit itself has to come from your plate.</div>
+    </div>
+  </div>
+
+  <div class="footer-note">NO JERKING!!!! &mdash; control the rep, control the form</div>
+
+</div>
+
+<script>
+  // Standalone-app storage shim: replaces the Claude-artifact-only
+  // window.storage API with plain localStorage so this works as a
+  // normal installed web app with no host environment required.
+  window.storage = {
+    async get(key){
+      try{ return { value: localStorage.getItem(key) }; }
+      catch(e){ return { value: null }; }
+    },
+    async set(key, value){
+      try{ localStorage.setItem(key, value); return true; }
+      catch(e){ console.error('storage set failed', e); return false; }
+    }
+  };
+
+  const dayButtons = document.querySelectorAll('#daynav button');
+  const days = document.querySelectorAll('.day');
+
+  function activate(i){
+    dayButtons.forEach(b => b.classList.remove('active'));
+    days.forEach(d => d.classList.remove('active'));
+    dayButtons[i].classList.add('active');
+    days[i].classList.add('active');
+  }
+
+  dayButtons.forEach((btn, i) => {
+    btn.addEventListener('click', async () => {
+      activate(i);
+      window.scrollTo({top:0,behavior:'smooth'});
+      try{ await window.storage.set('active-day', String(i)); }catch(e){}
+    });
+  });
+
+  (async () => {
+    let startIdx = 0;
+    try{
+      const r = await window.storage.get('active-day');
+      if(r && r.value !== null && r.value !== undefined){
+        const n = parseInt(r.value, 10);
+        if(!isNaN(n) && n >= 0 && n < days.length) startIdx = n;
+      }
+    }catch(e){}
+    activate(startIdx);
+  })();
+
+  // ===== Lift logging =====
+  const LOG_KEY_PREFIX = 'lift-log:';
+  const MAX_HISTORY = 30;
+
+  function fmtFull(iso){
+    try{
+      const d = new Date(iso);
+      return d.toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'}) +
+             ' ' + d.toLocaleTimeString(undefined, {hour:'numeric', minute:'2-digit'});
+    }catch(e){ return iso || ''; }
+  }
+
+  function fmtRelative(iso){
+    try{
+      const d = new Date(iso);
+      const now = new Date();
+      const startOfDay = (dt) => new Date(dt.getFullYear(), dt.getMonth(), dt.getDate());
+      const diffDays = Math.round((startOfDay(now) - startOfDay(d)) / 86400000);
+      if(diffDays <= 0) return 'today';
+      if(diffDays === 1) return 'yesterday';
+      if(diffDays < 7) return `${diffDays}d ago`;
+      return d.toLocaleDateString(undefined, {month:'short', day:'numeric'});
+    }catch(e){ return ''; }
+  }
+
+  async function loadHistory(logId){
+    try{
+      const r = await window.storage.get(LOG_KEY_PREFIX + logId);
+      if(r && r.value){
+        const parsed = JSON.parse(r.value);
+        if(Array.isArray(parsed)) return parsed;
+      }
+    }catch(e){}
+    return [];
+  }
+
+  async function saveHistory(logId, history){
+    try{
+      const trimmed = history.slice(-MAX_HISTORY);
+      await window.storage.set(LOG_KEY_PREFIX + logId, JSON.stringify(trimmed));
+      return true;
+    }catch(e){
+      console.error('Could not save log', e);
+      return false;
+    }
+  }
+
+  function currentSessionId(){
+    const d = new Date();
+    return `${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`;
+  }
+
+  function escapeHtml(str){
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  function buildWidgetMarkup(){
+    return `
+      <div class="log-sets"></div>
+      <div class="log-form">
+        <input type="text" class="weight-input" placeholder="weight" inputmode="decimal">
+        <input type="text" class="reps-input" placeholder="reps" inputmode="numeric">
+        <input type="text" class="note-input" placeholder="note (optional)">
+        <button class="primary log-btn">Log Set</button>
+      </div>
+      <div class="log-history"></div>
+    `;
+  }
+
+  function paintWidget(slot, history){
+    const today = currentSessionId();
+    const todaysSets = history.filter(h => h.sessionId === today);
+    const priorSets = history.filter(h => h.sessionId !== today);
+
+    // --- Today's sets (loggable, deletable) ---
+    const setsList = slot.querySelector('.log-sets');
+    setsList.innerHTML = '';
+    if(todaysSets.length){
+      const todayHeader = document.createElement('div');
+      todayHeader.className = 'log-session-header';
+      todayHeader.textContent = 'Today';
+      setsList.appendChild(todayHeader);
+    }
+    todaysSets.forEach((s) => {
+      const row = document.createElement('div');
+      row.className = 'log-set-row';
+      const noteStr = s.note ? ` &mdash; ${escapeHtml(s.note)}` : '';
+      row.innerHTML = `<span>${s.weight} &times; ${s.reps}${noteStr} <span style="color:var(--text-faint)">&middot; ${fmtFull(s.loggedAt)}</span></span><span class="del" data-id="${s.id}">&times;</span>`;
+      setsList.appendChild(row);
+    });
+    setsList.querySelectorAll('.del').forEach(delBtn => {
+      delBtn.addEventListener('click', async () => {
+        const id = delBtn.dataset.id;
+        const logId = slot.dataset.for;
+        let h = await loadHistory(logId);
+        h = h.filter(s => s.id !== id);
+        await saveHistory(logId, h);
+        paintWidget(slot, h);
+      });
+    });
+
+    // --- Full prior history grouped by session, newest first ---
+    const historyBox = slot.querySelector('.log-history');
+    historyBox.innerHTML = '';
+    if(!priorSets.length) return;
+
+    // Group by sessionId
+    const sessions = {};
+    priorSets.forEach(s => {
+      if(!sessions[s.sessionId]) sessions[s.sessionId] = [];
+      sessions[s.sessionId].push(s);
+    });
+
+    // Sort sessions newest first
+    const sortedSessionIds = Object.keys(sessions).sort((a, b) => b.localeCompare(a));
+
+    sortedSessionIds.forEach(sessionId => {
+      const sets = sessions[sessionId];
+      const header = document.createElement('div');
+      header.className = 'log-session-header';
+      header.textContent = fmtFull(sets[0].loggedAt) + ' (' + fmtRelative(sets[0].loggedAt) + ')';
+      historyBox.appendChild(header);
+
+      sets.forEach(s => {
+        const row = document.createElement('div');
+        row.className = 'log-set-row';
+        const noteStr = s.note ? ` &mdash; ${escapeHtml(s.note)}` : '';
+        row.innerHTML = `<span>${s.weight} &times; ${s.reps}${noteStr} <span style="color:var(--text-faint)">&middot; ${fmtFull(s.loggedAt)}</span></span>`;
+        historyBox.appendChild(row);
+      });
+    });
+  }
+
+  function wireForm(slot){
+    const logId = slot.dataset.for;
+    const form = slot.querySelector('.log-form');
+    const weightInput = form.querySelector('.weight-input');
+    const repsInput = form.querySelector('.reps-input');
+    const noteInput = form.querySelector('.note-input');
+    const btn = form.querySelector('.log-btn');
+
+    btn.addEventListener('click', async () => {
+      const weight = weightInput.value.trim();
+      const reps = repsInput.value.trim();
+      const note = noteInput.value.trim();
+      if(!weight || !reps) return;
+      btn.disabled = true;
+      btn.textContent = 'Saving...';
+
+      const entry = {
+        id: Date.now() + '-' + Math.random().toString(36).slice(2,7),
+        weight, reps, note,
+        sessionId: currentSessionId(),
+        loggedAt: new Date().toISOString()
+      };
+      const h = await loadHistory(logId);
+      h.push(entry);
+      const saved = await saveHistory(logId, h);
+
+      btn.disabled = false;
+      btn.textContent = 'Log Set';
+
+      if(saved){
+        weightInput.value = '';
+        repsInput.value = '';
+        noteInput.value = '';
+        paintWidget(slot, h);
+      } else {
+        btn.textContent = 'Save failed — try again';
+        btn.style.background = '#ff6b6b';
+        btn.style.color = '#1a0808';
+        setTimeout(() => {
+          btn.textContent = 'Log Set';
+          btn.style.background = '';
+          btn.style.color = '';
+        }, 3000);
+      }
+    });
+  }
+
+  async function initWidget(slot){
+    slot.innerHTML = buildWidgetMarkup();
+    wireForm(slot);
+    const logId = slot.dataset.for;
+    const history = await loadHistory(logId);
+    paintWidget(slot, history);
+  }
+
+  // One-time migration: "curl" was renamed to "incline-db-curl" — carry forward
+  // any sets already logged under the old key so nothing gets lost.
+  async function migrateLegacyKey(oldId, newId){
+    try{
+      const newExisting = await window.storage.get(LOG_KEY_PREFIX + newId);
+      if(newExisting && newExisting.value) return; // new key already has data, don't overwrite
+    }catch(e){ /* new key doesn't exist yet, proceed */ }
+
+    try{
+      const old = await window.storage.get(LOG_KEY_PREFIX + oldId);
+      if(old && old.value){
+        await window.storage.set(LOG_KEY_PREFIX + newId, old.value);
+      }
+    }catch(e){ /* old key never existed, nothing to migrate */ }
+  }
+
+  async function initAllWidgets(){
+    await migrateLegacyKey('curl', 'incline-db-curl');
+    await migrateLegacyKey('weighted-dips', 'close-grip-bench');
+    await migrateLegacyKey('incline-db-press', 'incline-barbell-press');
+    await migrateLegacyKey('incline-db-curl', '21s-dropset');
+    await seedInitialHistory();
+    const slots = Array.from(document.querySelectorAll('.log-slot'));
+    for(const slot of slots){
+      await initWidget(slot);
+      await new Promise(r => setTimeout(r, 80)); // small gap between storage reads to avoid rate limiting
+    }
+  }
+
+  // ===== One-time seed of Jacob's existing logged history =====
+  // (carried over from the previous version of this tracker; only fills in
+  // exercises that have no local data yet, so it never overwrites new logs)
+  const SEED_DATA = {"exportedAt": "2026-07-03T18:11:12.779Z", "exercises": {"bench-press": [{"id": "1782743061216-vqr0a", "weight": "25", "reps": "8", "note": "1st - 1st time, too low. Try 35s.", "sessionId": "2026-6-29", "loggedAt": "2026-06-29T14:24:21.216Z"}, {"id": "1782743221865-52o12", "weight": "35", "reps": "8", "note": "2nd. Struggle last 2", "sessionId": "2026-6-29", "loggedAt": "2026-06-29T14:27:01.865Z"}, {"id": "1782743440674-78wjf", "weight": "35", "reps": "7", "note": "3rd final was muscle failure and had to unpack off of me", "sessionId": "2026-6-29", "loggedAt": "2026-06-29T14:30:40.675Z"}, {"id": "1782743599597-3lecj", "weight": "35", "reps": "7", "note": "4th", "sessionId": "2026-6-29", "loggedAt": "2026-06-29T14:33:19.597Z"}, {"id": "1783003909310-vdt6i", "weight": "35", "reps": "8", "note": "6x break (5 seconds) 2x", "sessionId": "2026-7-2", "loggedAt": "2026-07-02T14:51:49.310Z"}, {"id": "1783004064790-job9j", "weight": "25", "reps": "8", "note": "Normal", "sessionId": "2026-7-2", "loggedAt": "2026-07-02T14:54:24.790Z"}, {"id": "1783004258507-x4obw", "weight": "25", "reps": "8", "note": "Normal", "sessionId": "2026-7-2", "loggedAt": "2026-07-02T14:57:38.507Z"}, {"id": "1783004400049-yatos", "weight": "25", "reps": "8", "note": "Keep at 25s slow down pause faster up stretch", "sessionId": "2026-7-2", "loggedAt": "2026-07-02T15:00:00.049Z"}], "overhead-press": [{"id": "1782744051511-bnalf", "weight": "10", "reps": "8", "note": "1st - 25s are much too much. Can barely do 10s", "sessionId": "2026-6-29", "loggedAt": "2026-06-29T14:40:51.511Z"}, {"id": "1782744188456-4ycg2", "weight": "10", "reps": "8", "note": "2nd", "sessionId": "2026-6-29", "loggedAt": "2026-06-29T14:43:08.456Z"}, {"id": "1782744446907-tzehh", "weight": "10", "reps": "8", "note": "3rd - needed a pause after 6 then finished", "sessionId": "2026-6-29", "loggedAt": "2026-06-29T14:47:26.907Z"}, {"id": "1782744574080-dlxec", "weight": "10", "reps": "7", "note": "4th couldnt finish set even after rest. Did 6 rest 1", "sessionId": "2026-6-29", "loggedAt": "2026-06-29T14:49:34.080Z"}, {"id": "1783004605431-i5c1b", "weight": "10", "reps": "8", "note": "6x break (5 seconds) 2x", "sessionId": "2026-7-2", "loggedAt": "2026-07-02T15:03:25.431Z"}, {"id": "1783004776002-le1ts", "weight": "10", "reps": "8", "note": "7x break (5 seconds) 1x", "sessionId": "2026-7-2", "loggedAt": "2026-07-02T15:06:16.003Z"}, {"id": "1783004955749-5fh3j", "weight": "10", "reps": "8", "note": "6x break (5 seconds) 2x", "sessionId": "2026-7-2", "loggedAt": "2026-07-02T15:09:15.749Z"}, {"id": "1783005137248-e9q00", "weight": "10", "reps": "8", "note": "6x break (5 seconds) 2x", "sessionId": "2026-7-2", "loggedAt": "2026-07-02T15:12:17.248Z"}], "close-grip-bench": [{"id": "1782745369569-6vsih", "weight": "0", "reps": "8", "note": "1st. - half dips to start", "sessionId": "2026-6-29", "loggedAt": "2026-06-29T15:02:49.569Z"}, {"id": "1782745427655-scu72", "weight": "0", "reps": "8", "note": "2nd - half dips", "sessionId": "2026-6-29", "loggedAt": "2026-06-29T15:03:47.655Z"}, {"id": "1782745552744-gan3l", "weight": "0", "reps": "8", "note": "3rd - half dips - last one a struggle", "sessionId": "2026-6-29", "loggedAt": "2026-06-29T15:05:52.744Z"}, {"id": "1783005252715-91vcq", "weight": "0", "reps": "8", "note": "Half dips to start", "sessionId": "2026-7-2", "loggedAt": "2026-07-02T15:14:12.715Z"}, {"id": "1783005791838-dojrb", "weight": "10", "reps": "12", "note": "10s each side of bar", "sessionId": "2026-7-2", "loggedAt": "2026-07-02T15:23:11.839Z"}, {"id": "1783005985236-oj7y4", "weight": "10", "reps": "12", "note": "9x (5 sec brk) 3x", "sessionId": "2026-7-2", "loggedAt": "2026-07-02T15:26:25.236Z"}, {"id": "1783006295846-6wx06", "weight": "10", "reps": "12", "note": "9x (5secbrk) 2x (muscle failure) 1x", "sessionId": "2026-7-2", "loggedAt": "2026-07-02T15:31:35.846Z"}], "incline-barbell-press": [{"id": "1782745840489-cij07", "weight": "35", "reps": "9", "note": "1st - started with 40s -> 35s -> must use 30s", "sessionId": "2026-6-29", "loggedAt": "2026-06-29T15:10:40.489Z"}, {"id": "1782746086730-k79b0", "weight": "35", "reps": "10", "note": "2nd - no 30s - 6 break 3 break 1", "sessionId": "2026-6-29", "loggedAt": "2026-06-29T15:14:46.730Z"}, {"id": "1782746267727-rkzm7", "weight": "35", "reps": "10", "note": "3rd - 6 break 3 break 1", "sessionId": "2026-6-29", "loggedAt": "2026-06-29T15:17:47.727Z"}, {"id": "1783006494870-1pqlp", "weight": "25", "reps": "8", "note": "5x (break) 2x (brk) 1x", "sessionId": "2026-7-2", "loggedAt": "2026-07-02T15:34:54.870Z"}, {"id": "1783006917371-2kypv", "weight": "25", "reps": "8", "note": "4x muscle failure) break for 30secs) 4xx", "sessionId": "2026-7-2", "loggedAt": "2026-07-02T15:41:57.372Z"}, {"id": "1783007197189-vqvua", "weight": "25", "reps": "8", "note": "4x (break - failure) 2x (brk - faulure) 2x", "sessionId": "2026-7-2", "loggedAt": "2026-07-02T15:46:37.189Z"}], "cable-lateral-raise": [{"id": "1782746646045-etenh", "weight": "11", "reps": "15", "note": "1st. - super weak - can only do 12 then break", "sessionId": "2026-6-29", "loggedAt": "2026-06-29T15:24:06.045Z"}, {"id": "1782746968657-a42og", "weight": "11", "reps": "15", "note": "7 swap 7 swap 4 swap 4 swap 4 swap 4", "sessionId": "2026-6-29", "loggedAt": "2026-06-29T15:29:28.658Z"}, {"id": "1782747174028-w77qm", "weight": "11", "reps": "15", "note": "7 swap 7 swap 4 swap 4 swap 4 swap 4", "sessionId": "2026-6-29", "loggedAt": "2026-06-29T15:32:54.028Z"}, {"id": "1783007857179-s2ozd", "weight": "11", "reps": "15", "note": "8x each 7x each", "sessionId": "2026-7-2", "loggedAt": "2026-07-02T15:57:37.180Z"}, {"id": "1783008545419-vxfuf", "weight": "11", "reps": "15", "note": "6x each 4x each 3x each 2x each", "sessionId": "2026-7-2", "loggedAt": "2026-07-02T16:09:05.419Z"}, {"id": "1783008576763-zlyww", "weight": "11", "reps": "15", "note": "6x each 3x each 3x each 3x each", "sessionId": "2026-7-2", "loggedAt": "2026-07-02T16:09:36.763Z"}], "overhead-tricep-ext": [{"id": "1782747451957-gaeei", "weight": "33", "reps": "12", "note": "1st. - 6 33s then 6 27s", "sessionId": "2026-6-29", "loggedAt": "2026-06-29T15:37:31.957Z"}, {"id": "1782747574662-k6t98", "weight": "27", "reps": "12", "note": "2nd - 6 27s -> 3 22s -> 3 16s", "sessionId": "2026-6-29", "loggedAt": "2026-06-29T15:39:34.662Z"}, {"id": "1782747681986-2dehf", "weight": "22", "reps": "12", "note": "3rd - 8 22s 4 16s", "sessionId": "2026-6-29", "loggedAt": "2026-06-29T15:41:21.986Z"}, {"id": "1783008881813-iz57u", "weight": "22", "reps": "12", "note": "Normal", "sessionId": "2026-7-2", "loggedAt": "2026-07-02T16:14:41.814Z"}, {"id": "1783009027054-hoo99", "weight": "22", "reps": "12", "note": "Last 1 too much (almost failure)", "sessionId": "2026-7-2", "loggedAt": "2026-07-02T16:17:07.055Z"}, {"id": "1783009134610-q7ggq", "weight": "22", "reps": "12", "note": "9x brk 3x", "sessionId": "2026-7-2", "loggedAt": "2026-07-02T16:18:54.610Z"}], "deadlift": [{"id": "1782486330497-mulxz", "weight": "35", "reps": "8", "note": "1st", "sessionId": "2026-6-26", "loggedAt": "2026-06-26T15:05:30.497Z"}, {"id": "1782486492522-lxfwa", "weight": "35", "reps": "7", "note": "2nd", "sessionId": "2026-6-26", "loggedAt": "2026-06-26T15:08:12.522Z"}, {"id": "1782486682825-a7yht", "weight": "35", "reps": "8", "note": "3rd", "sessionId": "2026-6-26", "loggedAt": "2026-06-26T15:11:22.825Z"}, {"id": "1782486899199-8sbm9", "weight": "35", "reps": "8", "note": "4th", "sessionId": "2026-6-26", "loggedAt": "2026-06-26T15:14:59.199Z"}, {"id": "1782830437097-kmupe", "weight": "35", "reps": "6", "note": "1st - 35s are too easy raising to 45s", "sessionId": "2026-6-30", "loggedAt": "2026-06-30T14:40:37.098Z"}, {"id": "1782830606716-4n0ti", "weight": "45", "reps": "6", "note": "2nd", "sessionId": "2026-6-30", "loggedAt": "2026-06-30T14:43:26.716Z"}, {"id": "1782830803253-k31c3", "weight": "45", "reps": "6", "note": "3rd", "sessionId": "2026-6-30", "loggedAt": "2026-06-30T14:46:43.254Z"}, {"id": "1782831033513-ov3tr", "weight": "45", "reps": "6", "note": "4th", "sessionId": "2026-6-30", "loggedAt": "2026-06-30T14:50:33.514Z"}, {"id": "1783090676711-h33d3", "weight": "45", "reps": "6", "note": "", "sessionId": "2026-7-3", "loggedAt": "2026-07-03T14:57:56.711Z"}, {"id": "1783090863277-jrmvq", "weight": "45", "reps": "6", "note": "Easy, need working form", "sessionId": "2026-7-3", "loggedAt": "2026-07-03T15:01:03.278Z"}, {"id": "1783091066633-7npnu", "weight": "45", "reps": "6", "note": "", "sessionId": "2026-7-3", "loggedAt": "2026-07-03T15:04:26.633Z"}, {"id": "1783091234489-llmxo", "weight": "45", "reps": "6", "note": "Hips above knees, flat back, fuck stretch at top - 45s are too easy, but keep it like this for a few weeks to ensure proper form and no ego", "sessionId": "2026-7-3", "loggedAt": "2026-07-03T15:07:14.490Z"}], "pull-up-progression": [{"id": "1782487125705-ko5w1", "weight": "97", "reps": "9", "note": "1st", "sessionId": "2026-6-26", "loggedAt": "2026-06-26T15:18:45.705Z"}, {"id": "1782487325514-9c2lf", "weight": "108", "reps": "8", "note": "2nd but all the way through, this is the proper weight", "sessionId": "2026-6-26", "loggedAt": "2026-06-26T15:22:05.514Z"}, {"id": "1782487472098-elca2", "weight": "108", "reps": "8", "note": "3rd", "sessionId": "2026-6-26", "loggedAt": "2026-06-26T15:24:32.099Z"}, {"id": "1782487626906-cp58k", "weight": "108", "reps": "8", "note": "4th", "sessionId": "2026-6-26", "loggedAt": "2026-06-26T15:27:06.907Z"}, {"id": "1782831194483-q63u2", "weight": "96", "reps": "8", "note": "1st - all the way through, VERY struggling", "sessionId": "2026-6-30", "loggedAt": "2026-06-30T14:53:14.483Z"}, {"id": "1782831340747-65aec", "weight": "96", "reps": "8", "note": "2nd - hard af. Half reps for 7 and 8", "sessionId": "2026-6-30", "loggedAt": "2026-06-30T14:55:40.747Z"}, {"id": "1782831521817-r65nn", "weight": "96", "reps": "8", "note": "3rd - 5x96 -> 3x108", "sessionId": "2026-6-30", "loggedAt": "2026-06-30T14:58:41.817Z"}, {"id": "1782831654147-37i7j", "weight": "108", "reps": "8", "note": "4th", "sessionId": "2026-6-30", "loggedAt": "2026-06-30T15:00:54.148Z"}, {"id": "1783091589382-o2jtm", "weight": "108", "reps": "8", "note": "1st", "sessionId": "2026-7-3", "loggedAt": "2026-07-03T15:13:09.382Z"}, {"id": "1783091619726-bf9zq", "weight": "96", "reps": "8", "note": "2nd (starting progressive overload - must be better than last week. Can do drop sets", "sessionId": "2026-7-3", "loggedAt": "2026-07-03T15:13:39.726Z"}, {"id": "1783091762664-2o2wg", "weight": "96", "reps": "8", "note": "6x good 2x 108s", "sessionId": "2026-7-3", "loggedAt": "2026-07-03T15:16:02.664Z"}, {"id": "1783092016084-mr9m6", "weight": "96", "reps": "8", "note": "5×96 -> 3×108", "sessionId": "2026-7-3", "loggedAt": "2026-07-03T15:20:16.084Z"}], "barbell-row": [{"id": "1782487944066-zs6jc", "weight": "25", "reps": "10", "note": "1st", "sessionId": "2026-6-26", "loggedAt": "2026-06-26T15:32:24.066Z"}, {"id": "1782488102732-40tgd", "weight": "25", "reps": "10", "note": "2nd", "sessionId": "2026-6-26", "loggedAt": "2026-06-26T15:35:02.733Z"}, {"id": "1782488242883-rlx0g", "weight": "25", "reps": "10", "note": "3rd", "sessionId": "2026-6-26", "loggedAt": "2026-06-26T15:37:22.884Z"}, {"id": "1782488437653-fennb", "weight": "25", "reps": "10", "note": "4th", "sessionId": "2026-6-26", "loggedAt": "2026-06-26T15:40:37.653Z"}, {"id": "1782831799623-6q2qv", "weight": "25", "reps": "10", "note": "", "sessionId": "2026-6-30", "loggedAt": "2026-06-30T15:03:19.623Z"}, {"id": "1782831934119-ah6o6", "weight": "25", "reps": "10", "note": "", "sessionId": "2026-6-30", "loggedAt": "2026-06-30T15:05:34.119Z"}, {"id": "1782832078880-k0xx5", "weight": "25", "reps": "10", "note": "", "sessionId": "2026-6-30", "loggedAt": "2026-06-30T15:07:58.880Z"}, {"id": "1782832447744-zpjxi", "weight": "25", "reps": "10", "note": "", "sessionId": "2026-6-30", "loggedAt": "2026-06-30T15:14:07.744Z"}, {"id": "1783092297015-r8pdu", "weight": "25", "reps": "10", "note": "1st - back 30° knees 15-20°", "sessionId": "2026-7-3", "loggedAt": "2026-07-03T15:24:57.015Z"}, {"id": "1783092444113-j7prp", "weight": "25", "reps": "10", "note": "", "sessionId": "2026-7-3", "loggedAt": "2026-07-03T15:27:24.113Z"}, {"id": "1783092669861-413tt", "weight": "25", "reps": "10", "note": "Suicide grip - elbows to air - bar to stomach", "sessionId": "2026-7-3", "loggedAt": "2026-07-03T15:31:09.862Z"}, {"id": "1783092826554-ikmca", "weight": "25", "reps": "8", "note": "Lost form around 8ish - do better next week", "sessionId": "2026-7-3", "loggedAt": "2026-07-03T15:33:46.554Z"}], "lat-pulldown": [{"id": "1782488768374-utfeu", "weight": "99", "reps": "12", "note": "1st but started at 121s move to 110s then 99s. Next will try 88s. I believe that I have been doing incorrectly the whole time", "sessionId": "2026-6-26", "loggedAt": "2026-06-26T15:46:08.374Z"}, {"id": "1782488896605-bv656", "weight": "77", "reps": "12", "note": "2nd but same as above. Try 66s", "sessionId": "2026-6-26", "loggedAt": "2026-06-26T15:48:16.605Z"}, {"id": "1782489018924-aln30", "weight": "66", "reps": "12", "note": "3rd. Try 55s. Still feel like form isnt down", "sessionId": "2026-6-26", "loggedAt": "2026-06-26T15:50:18.924Z"}, {"id": "1782489167079-s8qdq", "weight": "55", "reps": "12", "note": "Maybe not doing correctly??? May have to know which muscle is targeted to do right?", "sessionId": "2026-6-26", "loggedAt": "2026-06-26T15:52:47.079Z"}, {"id": "1782832455746-czzkw", "weight": "55", "reps": "12", "note": "", "sessionId": "2026-6-30", "loggedAt": "2026-06-30T15:14:15.746Z"}, {"id": "1782832579022-tfyvo", "weight": "66", "reps": "12", "note": "", "sessionId": "2026-6-30", "loggedAt": "2026-06-30T15:16:19.022Z"}, {"id": "1782832723058-4qxc9", "weight": "66", "reps": "12", "note": "", "sessionId": "2026-6-30", "loggedAt": "2026-06-30T15:18:43.058Z"}, {"id": "1783093250327-xrm5l", "weight": "60", "reps": "12", "note": "", "sessionId": "2026-7-3", "loggedAt": "2026-07-03T15:40:50.328Z"}, {"id": "1783093318459-5flbc", "weight": "60", "reps": "12", "note": "Arms shoulder width, back 15° back, quick pull, slow release", "sessionId": "2026-7-3", "loggedAt": "2026-07-03T15:41:58.459Z"}, {"id": "1783093408075-7jsav", "weight": "60", "reps": "12", "note": "", "sessionId": "2026-7-3", "loggedAt": "2026-07-03T15:43:28.075Z"}], "face-pulls": [{"id": "1782489383139-bb2fs", "weight": "44", "reps": "15", "note": "1st", "sessionId": "2026-6-26", "loggedAt": "2026-06-26T15:56:23.139Z"}, {"id": "1782489477967-xljmp", "weight": "44", "reps": "15", "note": "2nd", "sessionId": "2026-6-26", "loggedAt": "2026-06-26T15:57:57.967Z"}, {"id": "1782490201539-uo5aj", "weight": "44", "reps": "15", "note": "3rd", "sessionId": "2026-6-26", "loggedAt": "2026-06-26T16:10:01.539Z"}, {"id": "1782832880767-4g163", "weight": "44", "reps": "15", "note": "", "sessionId": "2026-6-30", "loggedAt": "2026-06-30T15:21:20.767Z"}, {"id": "1782833004410-2p8tz", "weight": "44", "reps": "15", "note": "", "sessionId": "2026-6-30", "loggedAt": "2026-06-30T15:23:24.410Z"}, {"id": "1782833154087-etdlq", "weight": "44", "reps": "15", "note": "", "sessionId": "2026-6-30", "loggedAt": "2026-06-30T15:25:54.087Z"}, {"id": "1783093575355-zq3vk", "weight": "55", "reps": "15", "note": "13×55 -> 2×44", "sessionId": "2026-7-3", "loggedAt": "2026-07-03T15:46:15.355Z"}, {"id": "1783093724467-czo7p", "weight": "55", "reps": "15", "note": "9×55 -> 6×44", "sessionId": "2026-7-3", "loggedAt": "2026-07-03T15:48:44.467Z"}, {"id": "1783093824692-sa90d", "weight": "55", "reps": "15", "note": "6×55 -> 9×44", "sessionId": "2026-7-3", "loggedAt": "2026-07-03T15:50:24.692Z"}], "21s-dropset": [{"id": "1782489881906-b0t52", "weight": "20", "reps": "12", "note": "1st, I dont think db curls are good? Back to incline?", "sessionId": "2026-6-26", "loggedAt": "2026-06-26T16:04:41.907Z"}, {"id": "1782490218576-2qgzv", "weight": "20", "reps": "12", "note": "2nd, inclines", "sessionId": "2026-6-26", "loggedAt": "2026-06-26T16:10:18.576Z"}, {"id": "1782490368538-ck8hm", "weight": "20", "reps": "12", "note": "3rd", "sessionId": "2026-6-26", "loggedAt": "2026-06-26T16:12:48.538Z"}, {"id": "1782833555335-mdbbt", "weight": "20", "reps": "12", "note": "", "sessionId": "2026-6-30", "loggedAt": "2026-06-30T15:32:35.335Z"}, {"id": "1782833561381-use2h", "weight": "20", "reps": "12", "note": "", "sessionId": "2026-6-30", "loggedAt": "2026-06-30T15:32:41.381Z"}, {"id": "1782833660608-2mpra", "weight": "20", "reps": "12", "note": "", "sessionId": "2026-6-30", "loggedAt": "2026-06-30T15:34:20.608Z"}, {"id": "1783095309866-vn944", "weight": "15", "reps": "3", "note": "21s", "sessionId": "2026-7-3", "loggedAt": "2026-07-03T16:15:09.866Z"}, {"id": "1783095325424-eb5e1", "weight": "15", "reps": "3", "note": "21s", "sessionId": "2026-7-3", "loggedAt": "2026-07-03T16:15:25.424Z"}, {"id": "1783095334185-t1a47", "weight": "15", "reps": "3", "note": "21s", "sessionId": "2026-7-3", "loggedAt": "2026-07-03T16:15:34.185Z"}], "back-squat": [{"id": "1782571487241-pppv3", "weight": "25", "reps": "8", "note": "1st", "sessionId": "2026-6-27", "loggedAt": "2026-06-27T14:44:47.241Z"}, {"id": "1782571672119-p0qbw", "weight": "25", "reps": "8", "note": "2nd", "sessionId": "2026-6-27", "loggedAt": "2026-06-27T14:47:52.119Z"}, {"id": "1782571838892-18k7c", "weight": "25", "reps": "9", "note": "3rd", "sessionId": "2026-6-27", "loggedAt": "2026-06-27T14:50:38.893Z"}, {"id": "1782571975692-p6iwm", "weight": "25", "reps": "8", "note": "4th", "sessionId": "2026-6-27", "loggedAt": "2026-06-27T14:52:55.692Z"}, {"id": "1782921369415-9p73q", "weight": "25", "reps": "8", "note": "", "sessionId": "2026-7-1", "loggedAt": "2026-07-01T15:56:09.415Z"}, {"id": "1782921524405-74o70", "weight": "25", "reps": "9", "note": "", "sessionId": "2026-7-1", "loggedAt": "2026-07-01T15:58:44.405Z"}, {"id": "1782921670506-3l1l3", "weight": "25", "reps": "8", "note": "", "sessionId": "2026-7-1", "loggedAt": "2026-07-01T16:01:10.506Z"}, {"id": "1782921828473-n3si7", "weight": "25", "reps": "8", "note": "", "sessionId": "2026-7-1", "loggedAt": "2026-07-01T16:03:48.473Z"}], "barbell-rdl": [{"id": "1782572134475-e5ne4", "weight": "25", "reps": "10", "note": "1st", "sessionId": "2026-6-27", "loggedAt": "2026-06-27T14:55:34.475Z"}, {"id": "1782572314015-cgjoa", "weight": "25", "reps": "10", "note": "2nd", "sessionId": "2026-6-27", "loggedAt": "2026-06-27T14:58:34.015Z"}, {"id": "1782572546288-sws3i", "weight": "25", "reps": "10", "note": "3rd", "sessionId": "2026-6-27", "loggedAt": "2026-06-27T15:02:26.290Z"}, {"id": "1782572733143-mpwvi", "weight": "25", "reps": "10", "note": "4th", "sessionId": "2026-6-27", "loggedAt": "2026-06-27T15:05:33.143Z"}, {"id": "1782921996142-48eao", "weight": "25", "reps": "10", "note": "", "sessionId": "2026-7-1", "loggedAt": "2026-07-01T16:06:36.142Z"}, {"id": "1782922168006-ujoca", "weight": "25", "reps": "10", "note": "", "sessionId": "2026-7-1", "loggedAt": "2026-07-01T16:09:28.006Z"}, {"id": "1782922341843-avvtg", "weight": "35", "reps": "10", "note": "", "sessionId": "2026-7-1", "loggedAt": "2026-07-01T16:12:21.843Z"}, {"id": "1782922513214-m44t9", "weight": "45", "reps": "10", "note": "", "sessionId": "2026-7-1", "loggedAt": "2026-07-01T16:15:13.214Z"}], "walking-lunges": [{"id": "1782573006491-tnrwl", "weight": "45", "reps": "10", "note": "1st", "sessionId": "2026-6-27", "loggedAt": "2026-06-27T15:10:06.491Z"}, {"id": "1782573135108-jqipu", "weight": "45", "reps": "10", "note": "2nd", "sessionId": "2026-6-27", "loggedAt": "2026-06-27T15:12:15.109Z"}, {"id": "1782573314382-kog1s", "weight": "45", "reps": "10", "note": "3rd", "sessionId": "2026-6-27", "loggedAt": "2026-06-27T15:15:14.382Z"}, {"id": "1782923023153-zjz30", "weight": "45", "reps": "10", "note": "", "sessionId": "2026-7-1", "loggedAt": "2026-07-01T16:23:43.153Z"}, {"id": "1782923063538-bnx9k", "weight": "45", "reps": "10", "note": "", "sessionId": "2026-7-1", "loggedAt": "2026-07-01T16:24:23.538Z"}, {"id": "1782923069073-o120x", "weight": "45", "reps": "10", "note": "", "sessionId": "2026-7-1", "loggedAt": "2026-07-01T16:24:29.073Z"}], "leg-press": [{"id": "1782573655579-pl4eb", "weight": "270", "reps": "12", "note": "1st - can do 12 but the last one HEAVY. Going to drop weight mid workout on 2nd", "sessionId": "2026-6-27", "loggedAt": "2026-06-27T15:20:55.579Z"}, {"id": "1782573833265-206gw", "weight": "230", "reps": "12", "note": "2nd - 6x 270 -> 6x 230", "sessionId": "2026-6-27", "loggedAt": "2026-06-27T15:23:53.265Z"}, {"id": "1782573987543-89yec", "weight": "230", "reps": "12", "note": "3rd", "sessionId": "2026-6-27", "loggedAt": "2026-06-27T15:26:27.543Z"}, {"id": "1782923302696-dp17o", "weight": "180", "reps": "12", "note": "", "sessionId": "2026-7-1", "loggedAt": "2026-07-01T16:28:22.696Z"}, {"id": "1782923509120-go1a1", "weight": "180", "reps": "12", "note": "", "sessionId": "2026-7-1", "loggedAt": "2026-07-01T16:31:49.120Z"}, {"id": "1782923810528-42g13", "weight": "180", "reps": "12", "note": "", "sessionId": "2026-7-1", "loggedAt": "2026-07-01T16:36:50.528Z"}], "hamstring-curl": [{"id": "1782574451222-accfg", "weight": "8", "reps": "12", "note": "1st. Eastvale limonite branch has numbers not lbs/kgs", "sessionId": "2026-6-27", "loggedAt": "2026-06-27T15:34:11.223Z"}, {"id": "1782574459271-mcgq7", "weight": "8", "reps": "12", "note": "2nd", "sessionId": "2026-6-27", "loggedAt": "2026-06-27T15:34:19.271Z"}, {"id": "1782574546397-synqz", "weight": "8", "reps": "12", "note": "3rd", "sessionId": "2026-6-27", "loggedAt": "2026-06-27T15:35:46.397Z"}, {"id": "1782923984299-elfi0", "weight": "88", "reps": "12", "note": "", "sessionId": "2026-7-1", "loggedAt": "2026-07-01T16:39:44.299Z"}, {"id": "1782924091205-vp2xr", "weight": "77", "reps": "12", "note": "", "sessionId": "2026-7-1", "loggedAt": "2026-07-01T16:41:31.205Z"}, {"id": "1782924181601-wqrra", "weight": "77", "reps": "12", "note": "", "sessionId": "2026-7-1", "loggedAt": "2026-07-01T16:43:01.602Z"}], "calf-raise": [{"id": "1782574676102-1tjfx", "weight": "45", "reps": "15", "note": "1st", "sessionId": "2026-6-27", "loggedAt": "2026-06-27T15:37:56.102Z"}, {"id": "1782574774790-4bktf", "weight": "45", "reps": "15", "note": "2nd", "sessionId": "2026-6-27", "loggedAt": "2026-06-27T15:39:34.790Z"}, {"id": "1782574877639-f1xff", "weight": "45", "reps": "15", "note": "3rd", "sessionId": "2026-6-27", "loggedAt": "2026-06-27T15:41:17.639Z"}, {"id": "1782924316746-yqm4u", "weight": "45", "reps": "15", "note": "", "sessionId": "2026-7-1", "loggedAt": "2026-07-01T16:45:16.746Z"}, {"id": "1782924442246-godnh", "weight": "45", "reps": "15", "note": "", "sessionId": "2026-7-1", "loggedAt": "2026-07-01T16:47:22.246Z"}, {"id": "1782924566466-wh8dt", "weight": "45", "reps": "15", "note": "", "sessionId": "2026-7-1", "loggedAt": "2026-07-01T16:49:26.466Z"}]}};
+
+  async function seedInitialHistory(){
+    try{
+      for(const [exId, entries] of Object.entries(SEED_DATA.exercises || {})){
+        const key = LOG_KEY_PREFIX + exId;
+        const existing = await window.storage.get(key);
+        if(existing && existing.value) continue; // don't clobber real data
+        await window.storage.set(key, JSON.stringify(entries));
+      }
+    }catch(e){ console.error('seed failed', e); }
+  }
+
+  // ===== Backup export / import =====
+  function collectAllLogs(){
+    const exercises = {};
+    for(let i = 0; i < localStorage.length; i++){
+      const key = localStorage.key(i);
+      if(!key || !key.startsWith(LOG_KEY_PREFIX)) continue;
+      const exId = key.slice(LOG_KEY_PREFIX.length);
+      try{ exercises[exId] = JSON.parse(localStorage.getItem(key)); }
+      catch(e){ /* skip unreadable entry */ }
+    }
+    return exercises;
+  }
+
+  document.getElementById('exportBtn').addEventListener('click', () => {
+    const payload = { exportedAt: new Date().toISOString(), exercises: collectAllLogs() };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `workout-logs-${new Date().toISOString().slice(0,10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  });
+
+  document.getElementById('importBtn').addEventListener('click', () => {
+    document.getElementById('importFile').click();
+  });
+
+  document.getElementById('importFile').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if(!file) return;
+    try{
+      const text = await file.text();
+      const data = JSON.parse(text);
+      if(!data.exercises) throw new Error('This file has no "exercises" data');
+      for(const [exId, entries] of Object.entries(data.exercises)){
+        if(Array.isArray(entries)) localStorage.setItem(LOG_KEY_PREFIX + exId, JSON.stringify(entries));
+      }
+      alert('Backup imported. Reloading the page...');
+      location.reload();
+    }catch(err){
+      alert('Could not import that file: ' + err.message);
+    }
+  });
+
+  initAllWidgets();
+
+  // ===== Installable app support =====
+  if('serviceWorker' in navigator){
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('service-worker.js').catch(() => {});
+    });
+  }
+</script>
+</body>
+</html>
